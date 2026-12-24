@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+legacy/
+js/
+backend/
+printer2/
+assets/
+server/data/
+server/uploads/
+server/artwork/
+.DS_Store
+*.log

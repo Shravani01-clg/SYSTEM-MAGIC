@@ -1,0 +1,30 @@
+{
+  "name": "systemagic-printers-ecommerce",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Systemagic Printers — B2B corporate merchandise catalogue, quote bag and quotation desk (Pune)",
+  "scripts": {
+    "dev": "node server/index.mjs",
+    "build": "tsc --noEmit && vite build",
+    "start": "node server/index.mjs --prod",
+    "preview": "node server/index.mjs --prod"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "multer": "^2.0.2",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "react-router-dom": "^7.9.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.14",
+    "@types/node": "^24.7.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.4",
+    "tailwindcss": "^4.1.14",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.5"
+  }
+}

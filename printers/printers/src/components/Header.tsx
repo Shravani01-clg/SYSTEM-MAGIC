@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ANNOUNCEMENTS, COMPANY } from '../data/content';
-import { CATEGORIES, FEATURED_PRODUCTS, PRODUCTS } from '../data/products';
+import { CATEGORIES, type CategoryId } from '../data/products';
 import { useQuoteBag } from '../lib/bag';
 import { cn } from '../lib/format';
+import { CatalogueOverlay } from './CatalogueOverlay';
 
 const PRIMARY_LINKS = [
   { label: 'Featured', to: '/#featured' },
@@ -41,10 +42,20 @@ function BagIcon({ className }: { className?: string }) {
 export function Header() {
   const { count } = useQuoteBag();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [catalogueOpen, setCatalogueOpen] = useState(false);
+  const [catalogueFilter, setCatalogueFilter] = useState<'all' | CategoryId>('all');
   const location = useLocation();
+
+  const openCatalogue = useCallback((filter: 'all' | CategoryId = 'all') => {
+    setCatalogueFilter(filter);
+    setCatalogueOpen(true);
+  }, []);
+
+  const closeCatalogue = useCallback(() => setCatalogueOpen(false), []);
 
   useEffect(() => {
     setMenuOpen(false);
+    setCatalogueOpen(false);
   }, [location.pathname, location.search, location.hash]);
 
   const isActive = (to: string) => {
@@ -109,102 +120,23 @@ export function Header() {
                 </Link>
               ))}
 
-              {/* Catalogue with mega-menu */}
-              <div className="group relative">
-                <Link
-                  to="/catalogue"
-                  className={cn(
-                    'inline-flex items-center gap-1 py-1 transition-colors hover:text-yinmn',
-                    isActive('/catalogue') && 'text-yinmn',
-                  )}
-                  aria-haspopup="true"
-                >
-                  Catalogue
-                  <svg viewBox="0 0 12 12" className="h-2.5 w-2.5 opacity-60" fill="none" aria-hidden="true">
-                    <path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </Link>
-
-                <div className="invisible absolute -left-24 top-full z-50 translate-y-1 pt-3 opacity-0 transition-all duration-200 ease-out group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
-                  <div className="w-[780px] max-w-[calc(100vw-2.5rem)] rounded-lg border border-line bg-white p-6 shadow-[0_24px_60px_rgba(41,50,65,0.14)]">
-                    <div className="grid grid-cols-12 gap-6">
-                      <div className="col-span-8 grid grid-cols-4 gap-5">
-                        {CATEGORIES.map((category) => {
-                          const items = PRODUCTS.filter((p) => p.category === category.id);
-                          return (
-                            <div key={category.id}>
-                              <Link
-                                to={`/catalogue?category=${category.id}`}
-                                className="text-[10px] font-semibold uppercase tracking-[0.14em] text-yinmn hover:text-yinmn-dark"
-                              >
-                                {category.short}
-                              </Link>
-                              <ul className="mt-3 space-y-2">
-                                {items.slice(0, 4).map((product) => (
-                                  <li key={product.slug}>
-                                    <Link
-                                      to={`/catalogue/${product.slug}`}
-                                      className="block text-[12px] leading-snug text-gunmetal/80 transition-colors hover:text-yinmn"
-                                    >
-                                      {product.name}
-                                    </Link>
-                                  </li>
-                                ))}
-                                {items.length > 4 && (
-                                  <li>
-                                    <Link
-                                      to={`/catalogue?category=${category.id}`}
-                                      className="text-[11.5px] font-medium text-yinmn hover:underline"
-                                    >
-                                      + {items.length - 4} more
-                                    </Link>
-                                  </li>
-                                )}
-                              </ul>
-                            </div>
-                          );
-                        })}
-                      </div>
-                      <div className="col-span-4 rounded-md bg-mist p-4">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-                          Starting from
-                        </p>
-                        <ul className="mt-3 space-y-3">
-                          {FEATURED_PRODUCTS.slice(0, 3).map((product) => (
-                            <li key={product.slug}>
-                              <Link
-                                to={`/catalogue/${product.slug}`}
-                                className="flex items-center gap-3 group/item"
-                              >
-                                <img
-                                  src={product.image}
-                                  alt=""
-                                  className="h-11 w-11 rounded object-cover"
-                                  loading="lazy"
-                                />
-                                <span className="min-w-0">
-                                  <span className="block truncate text-[12px] font-medium text-gunmetal group-hover/item:text-yinmn">
-                                    {product.name}
-                                  </span>
-                                  <span className="block text-[11px] text-muted">
-                                    ₹{product.price} / pc · MOQ {product.moq}
-                                  </span>
-                                </span>
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                        <Link
-                          to="/catalogue"
-                          className="mt-4 inline-flex items-center gap-1 text-[12px] font-semibold text-yinmn hover:text-yinmn-dark"
-                        >
-                          View all 17 products →
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              {/* Catalogue opens the full-screen catalogue */}
+              <button
+                type="button"
+                onClick={() => openCatalogue('all')}
+                className={cn(
+                  'inline-flex items-center gap-1 py-1 transition-colors hover:text-yinmn',
+                  catalogueOpen && 'text-yinmn',
+                )}
+                aria-haspopup="dialog"
+                aria-expanded={catalogueOpen}
+                aria-controls="catalogue-overlay"
+              >
+                Catalogue
+                <svg viewBox="0 0 12 12" className="h-2.5 w-2.5 opacity-60" fill="none" aria-hidden="true">
+                  <path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
 
               {PRIMARY_LINKS.slice(1).map((link) => (
                 <Link
@@ -261,12 +193,25 @@ export function Header() {
             <ul className="grid grid-cols-2 gap-x-4">
               {MOBILE_LINKS.map((link) => (
                 <li key={link.to}>
-                  <Link
-                    to={link.to}
-                    className="block border-b border-line/70 py-3 text-[14px] font-medium text-gunmetal transition-colors hover:text-yinmn"
-                  >
-                    {link.label}
-                  </Link>
+                  {link.to === '/catalogue' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        openCatalogue('all');
+                      }}
+                      className="block w-full border-b border-line/70 py-3 text-left text-[14px] font-medium text-gunmetal transition-colors hover:text-yinmn"
+                    >
+                      {link.label}
+                    </button>
+                  ) : (
+                    <Link
+                      to={link.to}
+                      className="block border-b border-line/70 py-3 text-[14px] font-medium text-gunmetal transition-colors hover:text-yinmn"
+                    >
+                      {link.label}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -274,13 +219,17 @@ export function Header() {
             <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Shop by category</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {CATEGORIES.map((category) => (
-                <Link
+                <button
                   key={category.id}
-                  to={`/catalogue?category=${category.id}`}
-                  className="rounded-md border border-line bg-mist px-3 py-2 text-[12px] font-medium text-gunmetal transition-colors hover:border-yinmn hover:text-yinmn"
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    openCatalogue(category.id);
+                  }}
+                  className="rounded-md border border-line bg-mist px-3 py-2 text-[12px] font-medium text-gunmetal transition-colors hover:border-sienna hover:text-sienna"
                 >
                   {category.short}
-                </Link>
+                </button>
               ))}
             </div>
 
@@ -301,6 +250,8 @@ export function Header() {
           </nav>
         </div>
       </header>
+
+      <CatalogueOverlay open={catalogueOpen} initialFilter={catalogueFilter} onClose={closeCatalogue} />
     </>
   );
 }

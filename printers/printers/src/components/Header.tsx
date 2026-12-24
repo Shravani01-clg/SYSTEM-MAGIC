@@ -1,257 +1,329 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { ANNOUNCEMENTS, COMPANY } from '../data/content';
-import { CATEGORIES, type CategoryId } from '../data/products';
-import { useQuoteBag } from '../lib/bag';
-import { cn } from '../lib/format';
-import { CatalogueOverlay } from './CatalogueOverlay';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { COMPANY } from '../data/content';
+import { btnPrimary } from '../lib/ui';
 
-const PRIMARY_LINKS = [
-  { label: 'Featured', to: '/#featured' },
-  { label: 'Capabilities', to: '/capabilities' },
-  { label: 'Clients', to: '/clients' },
-  { label: 'FAQ', to: '/faq' },
-];
-
-const MOBILE_LINKS = [
-  { label: 'Featured', to: '/#featured' },
+const NAV_LINKS = [
+  { label: 'Home', to: '/' },
   { label: 'Catalogue', to: '/catalogue' },
   { label: 'Capabilities', to: '/capabilities' },
   { label: 'Clients', to: '/clients' },
   { label: 'Gallery', to: '/gallery' },
-  { label: 'About', to: '/about' },
   { label: 'Blog', to: '/blog' },
+  { label: 'About', to: '/about' },
   { label: 'FAQ', to: '/faq' },
   { label: 'Contact', to: '/contact' },
 ];
 
-function BagIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={className}>
-      <path
-        d="M4.2 6.8h11.6l.9 9.4a1.2 1.2 0 0 1-1.2 1.3H4.5a1.2 1.2 0 0 1-1.2-1.3l.9-9.4Z"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-      <path d="M7.2 6.8V5.4a2.8 2.8 0 0 1 5.6 0v1.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
-}
+const QUICK_SEARCH_ITEMS = [
+  { label: 'Catalogue — All Products', to: '/catalogue', keywords: 'products t-shirts polos hoodies caps umbrellas bags jackets' },
+  { label: 'Printing Capabilities', to: '/capabilities', keywords: 'screen printing embroidery dtf sublimation heat press' },
+  { label: 'Clients & Brands', to: '/clients', keywords: 'clients portfolio brands corporate' },
+  { label: 'Factory Gallery', to: '/gallery', keywords: 'gallery photos workshop factory mandai' },
+  { label: 'Blog & Guides', to: '/blog', keywords: 'blog articles news guides apparel' },
+  { label: 'About Systemagic', to: '/about', keywords: 'about company story pune mandai wakad iso' },
+  { label: 'FAQ — MOQ, Pricing & Artwork', to: '/faq', keywords: 'faq moq minimum price pricing gst artwork samples delivery' },
+  { label: 'Contact Sales Desks', to: '/contact', keywords: 'contact phone whatsapp address email mandai wakad' },
+  { label: 'Request a Quote', to: '/quote', keywords: 'quote bulk order estimate rfq' },
+  { label: 'Quote Bag', to: '/quote-bag', keywords: 'bag cart selected items' },
+];
 
 export function Header() {
-  const { count } = useQuoteBag();
+  const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [catalogueOpen, setCatalogueOpen] = useState(false);
-  const [catalogueFilter, setCatalogueFilter] = useState<'all' | CategoryId>('all');
-  const location = useLocation();
-
-  const openCatalogue = useCallback((filter: 'all' | CategoryId = 'all') => {
-    setCatalogueFilter(filter);
-    setCatalogueOpen(true);
-  }, []);
-
-  const closeCatalogue = useCallback(() => setCatalogueOpen(false), []);
+  const [logoBroken, setLogoBroken] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [desk, setDesk] = useState<'Mandai' | 'Wakad'>('Mandai');
+  const searchWrapRef = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     setMenuOpen(false);
-    setCatalogueOpen(false);
-  }, [location.pathname, location.search, location.hash]);
+    setSearchOpen(false);
+  }, [pathname]);
 
-  const isActive = (to: string) => {
-    if (to === '/#featured') return location.pathname === '/' && location.hash === '#featured';
-    return location.pathname === to || location.pathname.startsWith(`${to}/`);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        setSearchOpen(false);
+      }
+    };
+    const onClickOutside = (e: MouseEvent) => {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('mousedown', onClickOutside);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('mousedown', onClickOutside);
+    };
+  }, []);
+
+  const matches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return QUICK_SEARCH_ITEMS.slice(0, 6);
+    return QUICK_SEARCH_ITEMS.filter((item) =>
+      `${item.label} ${item.keywords}`.toLowerCase().includes(q),
+    );
+  }, [searchQuery]);
+
+  const handleSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    if (!q) {
+      navigate('/catalogue');
+      setSearchOpen(false);
+      return;
+    }
+    if (matches.length > 0) {
+      navigate(matches[0].to);
+    } else {
+      navigate(`/catalogue?q=${encodeURIComponent(q)}`);
+    }
+    setSearchOpen(false);
   };
 
   return (
-    <>
-      {/* Slim dark announcement strip */}
-      <div className="bg-[#1d2836] text-white">
-        <div className="container-page flex h-8 items-center justify-center gap-2 text-[10.5px] font-medium tracking-[0.03em] text-white/85 sm:gap-3 sm:text-[11px]">
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <span aria-hidden="true" className="h-1 w-1 rounded-full bg-sienna" />
-            {ANNOUNCEMENTS[0]}
-          </span>
-          <span aria-hidden="true" className="text-white/30">
-            •
-          </span>
-          <span className="hidden whitespace-nowrap md:inline">{ANNOUNCEMENTS[1]}</span>
-          <span aria-hidden="true" className="hidden text-white/30 md:inline">
-            •
-          </span>
-          <span className="whitespace-nowrap">{ANNOUNCEMENTS[2]}</span>
-        </div>
-      </div>
-
-      {/* Main navigation */}
-      <header className="sticky top-0 z-50 border-b border-line bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90">
-        <div className="container-page grid h-[62px] grid-cols-[1fr_auto_1fr] items-center gap-2 sm:h-[70px]">
-          {/* Left: desktop nav / mobile menu button */}
-          <div className="flex items-center">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((open) => !open)}
-              aria-expanded={menuOpen}
-              aria-controls="mobile-menu"
-              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-              className="-ml-1 grid h-10 w-10 place-items-center rounded-md text-gunmetal transition-colors hover:bg-mist lg:hidden"
+    <header
+      className={`sticky top-0 z-50 border-b transition-all duration-200 ${
+        scrolled
+          ? 'border-line/90 bg-white/95 shadow-xs backdrop-blur-md'
+          : 'border-line bg-white'
+      }`}
+    >
+      <div className="container-page">
+        {/* Top tier: Larger Search (left) · Brand (center) · Utilities & CTA (right) */}
+        <div className="grid h-[74px] grid-cols-[1fr_auto_1fr] items-center gap-4">
+          <div ref={searchWrapRef} className="relative flex items-center">
+            <form
+              onSubmit={handleSearch}
+              role="search"
+              aria-label="Search site"
+              className="hidden w-full max-w-[340px] items-center border-b-2 border-line/80 pb-1.5 transition-colors focus-within:border-[#c2410c] md:flex"
             >
-              <span className="sr-only">Menu</span>
-              <svg viewBox="0 0 22 22" className="h-5 w-5" fill="none" aria-hidden="true">
-                {menuOpen ? (
-                  <path d="M5 5l12 12M17 5L5 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                ) : (
-                  <path d="M3.5 6.5h15M3.5 11h15M3.5 15.5h15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                )}
-              </svg>
-            </button>
-
-            <nav aria-label="Primary" className="hidden items-center gap-7 text-[13px] font-medium text-gunmetal/80 lg:flex">
-              {PRIMARY_LINKS.slice(0, 1).map((link) => (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  className={cn(
-                    'relative py-1 transition-colors hover:text-yinmn',
-                    isActive(link.to) && 'text-yinmn',
-                  )}
-                >
-                  {link.label}
-                </Link>
-              ))}
-
-              {/* Catalogue opens the full-screen catalogue */}
+              <input
+                type="search"
+                value={searchQuery}
+                onFocus={() => setSearchOpen(true)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setSearchOpen(true);
+                }}
+                placeholder="Search products, MOQ, services..."
+                className="w-full bg-transparent text-[14.5px] text-gunmetal placeholder:text-muted focus:outline-none"
+              />
               <button
-                type="button"
-                onClick={() => openCatalogue('all')}
-                className={cn(
-                  'inline-flex items-center gap-1 py-1 transition-colors hover:text-yinmn',
-                  catalogueOpen && 'text-yinmn',
-                )}
-                aria-haspopup="dialog"
-                aria-expanded={catalogueOpen}
-                aria-controls="catalogue-overlay"
+                type="submit"
+                aria-label="Search"
+                className="ml-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[16px] text-gunmetal/75 transition-colors hover:bg-[#fff7f2] hover:text-[#c2410c]"
               >
-                Catalogue
-                <svg viewBox="0 0 12 12" className="h-2.5 w-2.5 opacity-60" fill="none" aria-hidden="true">
-                  <path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
                 </svg>
               </button>
+            </form>
 
-              {PRIMARY_LINKS.slice(1).map((link) => (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  className={cn(
-                    'relative py-1 transition-colors hover:text-yinmn',
-                    isActive(link.to) && 'text-yinmn',
+            {/* Live instant search dropdown */}
+            {searchOpen && (
+              <div className="absolute left-0 top-full z-50 mt-2 hidden w-full max-w-[340px] overflow-hidden rounded-xl border border-line bg-white shadow-lg md:block">
+                <ul className="max-h-72 overflow-y-auto py-1.5">
+                  {matches.length > 0 ? (
+                    matches.map((item) => (
+                      <li key={item.to}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigate(item.to);
+                            setSearchOpen(false);
+                            setSearchQuery('');
+                          }}
+                          className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[13.5px] font-medium text-gunmetal transition-colors hover:bg-[#fff7f2] hover:text-[#c2410c]"
+                        >
+                          <span>{item.label}</span>
+                          <span aria-hidden="true" className="text-muted">→</span>
+                        </button>
+                      </li>
+                    ))
+                  ) : (
+                    <li className="px-4 py-3 text-[13px] text-muted">
+                      No quick match. Press Enter to browse the{' '}
+                      <span className="font-semibold text-gunmetal">Catalogue</span>.
+                    </li>
                   )}
-                >
-                  {link.label}
-                </Link>
-              ))}
-            </nav>
+                </ul>
+              </div>
+            )}
+
+            <button
+              type="button"
+              aria-expanded={menuOpen}
+              aria-controls="mobile-nav-drawer"
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              onClick={() => setMenuOpen((o) => !o)}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-line text-gunmetal transition-colors hover:border-[#c2410c] hover:text-[#c2410c] md:hidden"
+            >
+              <span className="font-mono text-sm">{menuOpen ? '✕' : '☰'}</span>
+            </button>
           </div>
 
-          {/* Centre: wordmark */}
-          <Link
-            to="/"
-            className="flex flex-col items-center text-center leading-none"
-            aria-label={`${COMPANY.name} — home`}
-          >
-            <span className="font-serif text-[15px] font-medium tracking-[0.13em] text-gunmetal sm:text-[19px] sm:tracking-[0.17em] lg:text-[21px]">
-              SYSTEMAGIC PRINTERS
-            </span>
-            <span className="mt-1 text-[7.5px] font-medium tracking-[0.24em] text-gunmetal/55 sm:text-[8.5px] sm:tracking-[0.3em]">
-              {COMPANY.descriptor}
+          <Link to="/" className="flex items-center justify-center gap-2.5">
+            {!logoBroken && (
+              <img
+                src="/images/company/logo.png"
+                alt={COMPANY.legalName}
+                onError={() => setLogoBroken(true)}
+                className="h-8 w-auto object-contain"
+              />
+            )}
+            <span className="font-sans text-[20px] font-bold tracking-[0.26em] text-gunmetal uppercase">
+              Systemagic
             </span>
           </Link>
 
-          {/* Right: quote bag */}
-          <div className="flex items-center justify-end">
+          <div className="flex items-center justify-end gap-3">
+            <label className="hidden items-center gap-1.5 text-[12.5px] font-medium text-gunmetal/75 lg:flex">
+              <span className="sr-only">Select Pune desk</span>
+              <select
+                value={desk}
+                onChange={(e) => setDesk(e.target.value as 'Mandai' | 'Wakad')}
+                className="cursor-pointer bg-transparent pr-1 font-semibold text-gunmetal focus:outline-none"
+              >
+                <option value="Mandai">Mandai</option>
+                <option value="Wakad">Wakad</option>
+              </select>
+            </label>
+
+            <span className="hidden h-4 w-px bg-line lg:inline-block" aria-hidden="true" />
+
             <Link
               to="/quote-bag"
-              aria-label={`Quote Bag, ${count} unit${count === 1 ? '' : 's'}`}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#c7d4e0] bg-white px-2.5 py-2 text-[12px] font-medium text-gunmetal transition-colors duration-200 hover:border-yinmn hover:text-yinmn sm:gap-2 sm:px-3.5 sm:text-[12.5px]"
+              aria-label="Quote bag"
+              className="relative inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13.5px] font-semibold text-gunmetal transition-colors hover:text-[#c2410c]"
             >
-              <BagIcon className="h-4 w-4 text-yinmn sm:hidden" />
-              <span className="hidden sm:inline">Quote Bag</span>
-              <span className="tabular-nums">({count})</span>
+              <span>Bag</span>
+              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#c2410c] px-1 text-[10px] font-bold text-white">
+                0
+              </span>
+            </Link>
+
+            <Link to="/quote" className={`${btnPrimary} hidden text-[13px] sm:inline-flex`}>
+              Quote
             </Link>
           </div>
         </div>
 
-        {/* Mobile menu */}
-        <div
-          id="mobile-menu"
-          className={cn(
-            'overflow-hidden border-t border-line bg-white transition-[max-height,opacity] duration-300 ease-out lg:hidden',
-            menuOpen ? 'max-h-[80vh] opacity-100' : 'max-h-0 opacity-0',
-          )}
+        {/* Bottom tier: Centered horizontal links */}
+        <nav
+          aria-label="Primary"
+          className="hidden items-center justify-center gap-7 border-t border-line/60 py-2.5 md:flex"
         >
-          <nav aria-label="Mobile" className="container-page max-h-[calc(80vh-1px)] overflow-y-auto py-4">
-            <ul className="grid grid-cols-2 gap-x-4">
-              {MOBILE_LINKS.map((link) => (
-                <li key={link.to}>
-                  {link.to === '/catalogue' ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        openCatalogue('all');
-                      }}
-                      className="block w-full border-b border-line/70 py-3 text-left text-[14px] font-medium text-gunmetal transition-colors hover:text-yinmn"
-                    >
-                      {link.label}
-                    </button>
-                  ) : (
-                    <Link
-                      to={link.to}
-                      className="block border-b border-line/70 py-3 text-[14px] font-medium text-gunmetal transition-colors hover:text-yinmn"
-                    >
-                      {link.label}
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
+          {NAV_LINKS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              className={({ isActive }) =>
+                `relative py-0.5 text-[13.5px] font-medium transition-colors ${
+                  isActive
+                    ? 'text-gunmetal after:absolute after:inset-x-0 after:-bottom-[11px] after:h-[2px] after:bg-[#c2410c]'
+                    : 'text-gunmetal/65 hover:text-[#c2410c]'
+                }`
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
 
-            <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Shop by category</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {CATEGORIES.map((category) => (
-                <button
-                  key={category.id}
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    openCatalogue(category.id);
-                  }}
-                  className="rounded-md border border-line bg-mist px-3 py-2 text-[12px] font-medium text-gunmetal transition-colors hover:border-sienna hover:text-sienna"
-                >
-                  {category.short}
-                </button>
-              ))}
-            </div>
+      {/* Mobile drawer */}
+      {menuOpen && (
+        <div
+          id="mobile-nav-drawer"
+          className="border-t border-line bg-white px-4 py-4 shadow-lg md:hidden"
+        >
+          <form onSubmit={handleSearch} className="mb-3 flex items-center border-b-2 border-line pb-2 focus-within:border-[#c2410c]">
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search products, MOQ, services..."
+              className="w-full bg-transparent text-[15px] text-gunmetal placeholder:text-muted focus:outline-none"
+            />
+            <button type="submit" aria-label="Search" className="px-2 text-[#c2410c]">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+            </button>
+          </form>
 
-            <div className="mt-5 grid grid-cols-2 gap-3 pb-2">
-              <Link
-                to="/quote"
-                className="rounded-md bg-yinmn px-4 py-3 text-center text-[13px] font-semibold text-white transition-colors hover:bg-yinmn-dark"
+          <nav aria-label="Mobile" className="flex flex-col gap-1">
+            {NAV_LINKS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === '/'}
+                className={({ isActive }) =>
+                  `rounded-md px-3 py-2 text-[14.5px] font-medium transition-colors ${
+                    isActive
+                      ? 'bg-[#fff7f2] text-[#c2410c]'
+                      : 'text-gunmetal/80 hover:bg-mist hover:text-gunmetal'
+                  }`
+                }
               >
-                Request Final Quote
-              </Link>
-              <a
-                href={`tel:${COMPANY.phoneMandaiRaw}`}
-                className="rounded-md border border-line px-4 py-3 text-center text-[13px] font-semibold text-gunmetal transition-colors hover:border-yinmn hover:text-yinmn"
-              >
-                Call {COMPANY.phoneMandai}
-              </a>
-            </div>
+                {item.label}
+              </NavLink>
+            ))}
           </nav>
-        </div>
-      </header>
 
-      <CatalogueOverlay open={catalogueOpen} initialFilter={catalogueFilter} onClose={closeCatalogue} />
-    </>
+          <div className="mt-3 flex gap-2 border-t border-line pt-3">
+            <Link
+              to="/quote-bag"
+              className="flex-1 rounded-md border border-line px-3 py-2 text-center text-[13.5px] font-semibold text-gunmetal"
+            >
+              Quote Bag
+            </Link>
+            <Link to="/quote" className={`${btnPrimary} flex-1 text-center text-[13.5px]`}>
+              Request Quote
+            </Link>
+          </div>
+        </div>
+      )}
+    </header>
   );
 }

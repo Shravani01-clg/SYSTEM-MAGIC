@@ -76,6 +76,16 @@
   transform: none;
 }
 
+/* Progress bar on the active hero slideshow thumbnail. */
+@keyframes slide-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 /* Hide scrollbars on horizontal tab strips while keeping them scrollable. */
 .no-scrollbar {
   scrollbar-width: none;

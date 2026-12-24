@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ProductCard } from '../components/ProductCard';
 import { Reveal } from '../components/Reveal';
@@ -9,6 +9,190 @@ import { usePageMeta } from '../lib/meta';
 import { btnPrimary, btnSecondary } from '../lib/ui';
 
 type TabId = 'all' | CategoryId;
+
+const HERO_SLIDES = [
+  {
+    image: '/images/products/promotional-hoodies.jpg',
+    name: 'Hoodies & Sweatshirts',
+    methods: 'Screen print · Embroidery · DTF',
+    alt: 'Stacked grey corporate hoodies with an embroidered chest logo on a stone display block',
+  },
+  {
+    image: '/images/products/customized-polo-t-shirts.jpg',
+    name: 'Polo T-Shirts',
+    methods: 'Embroidery · Screen print',
+    alt: 'Navy corporate polo t-shirt with an embroidered logo on a stone display block',
+  },
+  {
+    image: '/images/products/corporate-promotional-caps.jpg',
+    name: 'Caps & Headwear',
+    methods: 'Embroidery · Appliqué',
+    alt: 'Navy and off-white corporate caps with embroidered logos',
+  },
+  {
+    image: '/images/products/laptop-bags.jpg',
+    name: 'Laptop Backpacks',
+    methods: 'Screen print · Embroidery · Patches',
+    alt: 'Black padded corporate laptop backpack on a stone display block',
+  },
+  {
+    image: '/images/products/corporate-promotional-umbrellas.jpg',
+    name: 'Umbrellas',
+    methods: 'Screen print · Digital transfer',
+    alt: 'Navy corporate umbrella with a printed logo and wooden handle',
+  },
+  {
+    image: '/images/products/corporate-t-shirt.jpg',
+    name: 'Round-Neck T-Shirts',
+    methods: 'Screen print · DTF · Sublimation',
+    alt: 'Corporate round-neck t-shirt with a printed chest logo on a stone display block',
+  },
+];
+
+const SLIDE_INTERVAL_MS = 3200;
+const SLIDE_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+/** Hero slideshow: a "print output" panel. One product sits like a printed sheet on cream paper and changes every few seconds. Hover pauses it and lifts the sheet a little. */
+function HeroSlideshow() {
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const total = String(HERO_SLIDES.length).padStart(2, '0');
+
+  useEffect(() => {
+    if (paused) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setInterval(() => {
+      setActive((index) => (index + 1) % HERO_SLIDES.length);
+    }, SLIDE_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [paused]);
+
+  return (
+    <div
+      className="group/hero relative flex h-full flex-col overflow-hidden bg-[#f0e7d8] px-5 py-6 sm:px-7 sm:py-7 lg:px-8"
+      style={{
+        backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(41,50,65,0.10) 1px, transparent 0)',
+        backgroundSize: '18px 18px',
+      }}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      aria-roledescription="carousel"
+      aria-label="What we print on"
+    >
+      <div className="flex items-center justify-between">
+        <p className="eyebrow text-gunmetal/60">What we print on</p>
+        <p className="flex items-baseline gap-1 font-serif text-gunmetal">
+          <span className="text-[22px] leading-none">{String(active + 1).padStart(2, '0')}</span>
+          <span className="text-[11px] text-gunmetal/45">/ {total}</span>
+        </p>
+      </div>
+
+      <div className="relative flex flex-1 items-center justify-center py-3">
+        <span aria-hidden="true" className="pointer-events-none absolute top-2 left-0 h-3 w-3 border-t border-l border-gunmetal/20" />
+        <span aria-hidden="true" className="pointer-events-none absolute right-0 bottom-2 h-3 w-3 border-r border-b border-gunmetal/20" />
+
+        {HERO_SLIDES.map((slide, index) => {
+          const isActive = index === active;
+          return (
+            <div
+              key={slide.name}
+              className={cn(
+                'absolute inset-0 flex items-center justify-center transition-all duration-700',
+                isActive ? 'translate-y-0 scale-100 opacity-100' : 'pointer-events-none translate-y-8 scale-95 opacity-0',
+                'motion-reduce:transition-none',
+              )}
+              style={{ transitionTimingFunction: SLIDE_EASE }}
+              aria-hidden={!isActive}
+              aria-roledescription="slide"
+              aria-label={`${index + 1} of ${HERO_SLIDES.length}`}
+            >
+              <div className="relative w-[228px] sm:w-[268px] lg:w-[290px]">
+                <div
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute inset-0 rounded-xl bg-white/70 shadow-[0_10px_30px_-12px_rgba(41,50,65,0.35)] transition-transform duration-700 motion-reduce:transition-none',
+                    isActive ? 'translate-x-2.5 translate-y-3 rotate-[2.5deg]' : 'translate-x-0 translate-y-0 rotate-0',
+                  )}
+                  style={{ transitionTimingFunction: SLIDE_EASE }}
+                />
+                <div
+                  className="relative rounded-xl bg-white p-2.5 pb-3 shadow-[0_24px_50px_-24px_rgba(41,50,65,0.55)] ring-1 ring-gunmetal/5 transition-transform duration-700 group-hover/hero:-translate-y-2 group-hover/hero:scale-[1.025] motion-reduce:transition-none motion-reduce:group-hover/hero:translate-y-0 motion-reduce:group-hover/hero:scale-100"
+                  style={{ transitionTimingFunction: SLIDE_EASE }}
+                >
+                  <div className="overflow-hidden rounded-lg">
+                    <img
+                      src={slide.image}
+                      alt={slide.alt}
+                      width={1024}
+                      height={1024}
+                      loading="eager"
+                      decoding="async"
+                      className="aspect-square w-full object-cover object-center"
+                    />
+                  </div>
+                  <div className="px-1.5 pt-3 pb-1">
+                    <div className="flex items-center gap-2">
+                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sienna" />
+                      <span className="text-[9.5px] font-semibold tracking-[0.2em] text-yinmn uppercase">
+                        Printed on
+                      </span>
+                    </div>
+                    <p className="mt-1 font-serif text-[19px] leading-tight text-gunmetal sm:text-[20px]">{slide.name}</p>
+                    <p className="mt-0.5 text-[11px] leading-snug text-muted">{slide.methods}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="relative z-10 mt-4 flex items-center justify-center gap-2 sm:mt-5 sm:gap-2.5">
+        {HERO_SLIDES.map((slide, index) => {
+          const isActive = index === active;
+          return (
+            <button
+              key={slide.name}
+              type="button"
+              onClick={() => setActive(index)}
+              aria-label={`Show ${slide.name}`}
+              aria-current={isActive}
+              className={cn(
+                'relative h-11 w-11 overflow-hidden rounded-lg transition-all duration-300 motion-reduce:transition-none sm:h-12 sm:w-12',
+                isActive
+                  ? 'ring-2 ring-yinmn ring-offset-2 ring-offset-[#f0e7d8]'
+                  : 'opacity-65 hover:-translate-y-0.5 hover:opacity-100',
+              )}
+            >
+              <img
+                src={slide.image}
+                alt=""
+                width={96}
+                height={96}
+                loading="eager"
+                decoding="async"
+                className="h-full w-full object-cover object-center"
+              />
+              {isActive && (
+                <span
+                  key={active}
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-sienna"
+                  style={{
+                    animation: `slide-progress ${SLIDE_INTERVAL_MS}ms linear forwards`,
+                    animationPlayState: paused ? 'paused' : 'running',
+                  }}
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 function matchesQuery(product: (typeof PRODUCTS)[number], query: string) {
   const q = query.trim().toLowerCase();
@@ -74,15 +258,7 @@ export function Home() {
             </div>
           </div>
 
-          <div className="relative min-h-[280px] sm:min-h-[380px] lg:min-h-[560px]">
-            <img
-              src="/images/hero/hero-merch.jpg"
-              alt="Custom branded hoodies, polo t-shirts, corporate caps, a padded laptop backpack, folded apparel and a navy umbrella arranged on beige stone display blocks"
-              width={1184}
-              height={880}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          </div>
+          <HeroSlideshow />
         </div>
       </section>
 
